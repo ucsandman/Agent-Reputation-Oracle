@@ -27,20 +27,20 @@
   "author": "ucsandman",
   "license": "MIT",
   "overrides": {
-    "ws": "^8.20.1",
+    "ws": "^8.23.4",
     "axios": "^1.20.0",
     "esbuild": "^0.28.2",
-    "qs": "^6.16.0"
+    "qs": "^6.17.0"
   },
   "dependencies": {
-    "@x402/core": "^2.3.0",
-    "@x402/evm": "^2.3.0",
-    "@x402/express": "^2.3.0",
+    "@x402/core": "^2.35.0",
+    "@x402/evm": "^2.35.0",
+    "@x402/express": "^2.35.0",
     "better-sqlite3": "^12.10.0",
     "express": "^4.21.0",
     "uuid": "^11.0.0",
-    "viem": "^2.21.0",
-    "zod": "^3.24.0"
+    "viem": "^2.58.19",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
@@ -51,6 +51,6 @@
     "supertest": "^7.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
-    "vitest": "^4.1.8"
+    "vitest": "^4.1.12"
   }
 }

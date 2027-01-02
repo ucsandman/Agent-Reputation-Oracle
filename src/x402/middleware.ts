@@ -1,9 +1,48 @@
-import { paymentMiddleware } from '@x402/express';
-import { x402ResourceServer, HTTPFacilitatorClient } from '@x402/core/server';
+import { paymentMiddlewareFromHTTPServer } from '@x402/express';
+import {
+  HTTPFacilitatorClient,
+  prepareHttpServer,
+  x402HTTPResourceServer,
+  x402ResourceServer,
+} from '@x402/core/server';
+import type { HTTPProcessResult, RoutesConfig } from '@x402/core/server';
 import { registerExactEvmScheme } from '@x402/evm/exact/server';
 import type { AppConfig } from '../types/index.js';
 import { createPricingConfig } from './pricing.js';
 import type { Network } from '@x402/core/types';
+
+type ProcessArgs = Parameters<x402HTTPResourceServer['processHTTPRequest']>;
+
+/**
+ * The x402 middleware answers facilitator failures itself, with 500 or 502.
+ * Turn them into the 503 that paid routes are documented to return. A failed
+ * facilitator sync is retried on the next paid request.
+ */
+class OracleHttpServer extends x402HTTPResourceServer {
+  private readonly ready: () => Promise<void>;
+
+  constructor(server: x402ResourceServer, routes: RoutesConfig, syncOnStart: boolean) {
+    super(server, routes);
+    this.ready = prepareHttpServer(this, undefined, syncOnStart).init;
+  }
+
+  override async processHTTPRequest(...args: ProcessArgs): Promise<HTTPProcessResult> {
+    try {
+      await this.ready();
+      return await super.processHTTPRequest(...args);
+    } catch (err: unknown) {
+      console.error('x402 facilitator error:', err instanceof Error ? err.message : err);
+      return {
+        type: 'payment-error',
+        response: {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+          body: { error: 'Payment verification unavailable' },
+        },
+      };
+    }
+  }
+}
 
 export function createPaymentMiddleware(config: AppConfig) {
   const pricing = createPricingConfig(config);
@@ -115,8 +154,10 @@ export function createPaymentMiddleware(config: AppConfig) {
     delete (routes as Record<string, unknown>)['POST /reputation/event'];
   }
 
-  const mw = paymentMiddleware(routes, server, undefined, undefined, config.x402.syncOnStart);
-  // A facilitator problem (unreachable, or supported kinds never synced) must fail the request, not the process.
+  // OracleHttpServer owns the facilitator sync, so the middleware must not start its own.
+  const httpServer = new OracleHttpServer(server, routes, config.x402.syncOnStart);
+  const mw = paymentMiddlewareFromHTTPServer(httpServer, undefined, undefined, false);
+  // Anything else the middleware throws must fail the request, not the process.
   return ((req, res, next) => {
     Promise.resolve(mw(req, res, next)).catch((err: unknown) => {
       console.error('x402 middleware error:', err instanceof Error ? err.message : err);
