@@ -8,7 +8,8 @@ const HexStringSchema = z.string().regex(/^0x[0-9a-fA-F]+$/, 'Invalid hex string
 
 const IsoTimestampSchema = z.string().datetime({ message: 'Must be ISO 8601 timestamp' });
 
-const UuidSchema = z.string().uuid('Must be UUID v4');
+// guid() is what uuid() was in Zod 3. Zod 4's uuid() also rejects ids without RFC 9562 version and variant bits.
+const UuidSchema = z.guid('Must be UUID v4');
 
 // ─── Event Data Schemas ───
 
